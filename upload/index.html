@@ -19,9 +19,10 @@ header b{color:var(--lem);letter-spacing:2px;font-size:13px;display:block;margin
 .del{background:none;border:0;color:#b3261e;font-size:14px;padding:6px}
 label.t{display:block;font-weight:700;margin:12px 0 6px}
 input[type=text],input[type=number],textarea{width:100%;border:2px solid var(--lav);border-radius:12px;padding:13px;font:inherit;background:#fff;color:inherit}
-.qty{display:flex;gap:10px}
-.qty button{width:56px;border:0;border-radius:12px;background:var(--lav);font-size:26px;color:var(--p)}
-.qty input{text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chips:empty{display:none}
+.chips span{background:var(--lav);border-radius:30px;padding:7px 14px;font-size:14px;color:#2c2140}
+.chips button{background:none;border:0;color:#b3261e;font-size:16px;padding:0 0 0 2px;margin-inline-start:8px}
 .pick{display:flex;align-items:center;gap:12px;border:2px dashed var(--lav);border-radius:14px;padding:14px;margin-top:10px}
 .pick i{font-style:normal;font-size:28px}
 .pick div{flex:1;min-width:0}
@@ -51,8 +52,6 @@ footer{position:fixed;bottom:0;right:0;left:0;background:#fff;border-top:2px sol
     <div class="head"><h2></h2><button class="del" type="button">حذف</button></div>
     <label class="t">اسم العباية</label>
     <input type="text" class="name" maxlength="80" placeholder="اختياري">
-    <label class="t">العدد</label>
-    <div class="qty"><button type="button" class="plus">＋</button><input type="number" class="num" value="1" min="1" inputmode="numeric"><button type="button" class="minus">−</button></div>
     <div class="files"></div>
     <label class="t">ملاحظة</label>
     <textarea class="note" rows="2" placeholder="اختياري — اللون، القماش، المقاسات"></textarea>
@@ -70,23 +69,38 @@ function addCard(){
   var card=document.getElementById('tpl').content.firstElementChild.cloneNode(true);
   card.files={};
   SLOTS.forEach(function(s){
-    var row=document.createElement('label');row.className='pick';
-    row.innerHTML='<i>'+s[2]+'</i><div><strong>'+s[1]+'</strong><small>اضغط للاختيار</small><div class="bar"><span></span></div></div><input type="file" multiple>';
-    var input=row.querySelector('input');
-    input.onchange=function(){
-      card.files[s[0]]=Array.prototype.map.call(input.files,function(f){return{file:f,done:false,sent:0}});
-      var total=0;card.files[s[0]].forEach(function(x){total+=x.file.size});
-      var n=input.files.length;
-      row.classList.toggle('on',n>0);
-      row.querySelector('small').textContent=n?(n===1?'تم الاختيار ✔':n+' ملفات ✔')+' · '+mb(total):'اضغط للاختيار';
+    var box=document.createElement('div');
+    box.innerHTML='<label class="pick"><i>'+s[2]+'</i><div><strong>'+s[1]+'</strong><small></small><div class="bar"><span></span></div></div><input type="file" multiple></label><div class="chips"></div>';
+    var row=box.firstElementChild,chips=box.lastElementChild,input=row.querySelector('input');
+    card.files[s[0]]=[];
+    function draw(){
+      var items=card.files[s[0]],word=s[0]==='video'?'فيديو':'صورة',total=0;
+      items.forEach(function(x){total+=x.file.size});
+      row.classList.toggle('on',items.length>0);
+      row.querySelector('small').textContent=items.length?'✔ '+items.length+' · '+mb(total)+' — اضغط لإضافة '+word+' ثانية':'اضغط للاختيار — تقدر تضيف أكثر من '+(s[0]==='video'?'فيديو':'صورة');
       row.querySelector('.bar').style.display='none';
+      chips.textContent='';
+      items.forEach(function(x,n){
+        var chip=document.createElement('span');chip.textContent=word+' '+(n+1)+' · '+mb(x.file.size);
+        if(!x.done){
+          var rm=document.createElement('button');rm.type='button';rm.textContent='✕';
+          rm.onclick=function(){if(!busy){items.splice(n,1);draw()}};
+          chip.appendChild(rm);
+        }
+        chips.appendChild(chip);
+      });
+    }
+    input.onchange=function(){
+      Array.prototype.forEach.call(input.files,function(f){
+        var dup=card.files[s[0]].some(function(x){return x.file.name===f.name&&x.file.size===f.size&&x.file.lastModified===f.lastModified});
+        if(!dup)card.files[s[0]].push({file:f,done:false,sent:0});
+      });
+      input.value='';draw();
     };
-    card.querySelector('.files').appendChild(row);
+    draw();
+    card.querySelector('.files').appendChild(box);
     card['row_'+s[0]]=row;
   });
-  var num=card.querySelector('.num');
-  card.querySelector('.plus').onclick=function(){num.value=(+num.value||0)+1};
-  card.querySelector('.minus').onclick=function(){num.value=Math.max(1,(+num.value||1)-1)};
   card.querySelector('.del').onclick=function(){if(!busy){card.remove();renumber()}};
   list.appendChild(card);renumber();
   return card;
@@ -158,7 +172,7 @@ send.onclick=async function(){
       var c=todo[i];
       if(!c.folder){
         statusEl.textContent='أجهّز العباية '+(i+1)+'…';
-        c.folder=await server('createAbaya',{name:c.querySelector('.name').value,qty:c.querySelector('.num').value,note:c.querySelector('.note').value});
+        c.folder=await server('createAbaya',{name:c.querySelector('.name').value,note:c.querySelector('.note').value});
       }
       for(var s=0;s<SLOTS.length;s++){
         var key=SLOTS[s][0],items=c.files[key]||[];
@@ -169,7 +183,7 @@ send.onclick=async function(){
         for(var j=0;j<items.length;j++){
           var it=items[j];
           if(!it.done){
-            await upload(it,c.folder,SLOTS[s][1],function(n){
+            await upload(it,c.folder,SLOTS[s][1]+' '+(j+1),function(n){
               var p=Math.round((before+n)/total*100);
               fill.style.width=p+'%';
               statusEl.textContent='العباية '+(i+1)+' من '+todo.length+' · '+SLOTS[s][1]+' '+p+'%';
