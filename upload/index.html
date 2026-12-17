@@ -63,6 +63,13 @@ var SLOTS=[['front','صورة العباية من الأمام','👗'],['back',
 var API='https://script.google.com/macros/s/AKfycbw7nVgFXDMSp1xutonQQN5xIQBDY7Lg2LNTv2Z0eezpvWyBzvI4FA0VX_6COBgbPSRX/exec', KEY=location.hash.slice(3);
 var CHUNK=8*1024*1024, list=document.getElementById('list'), send=document.getElementById('send'), add=document.getElementById('add'), statusEl=document.getElementById('status'), busy=false;
 
+var SUFFIX={front:'من الأمام',back:'من الخلف',side:'من الجنب',emb:'تطريز',video:'فيديو'};
+function fileName(abaya,key,n,count,original){
+  var base=abaya.trim()||'بدون اسم';
+  if(base.indexOf('عباي')<0)base='عباية '+base;
+  var dot=original.lastIndexOf('.'),ext=dot>0?original.slice(dot).toLowerCase():'';
+  return base+' '+SUFFIX[key]+(count>1?' '+(n+1):'')+ext;
+}
 function mb(n){return n<1048576?Math.ceil(n/1024)+' ك.ب':(n/1048576).toFixed(1)+' م.ب'}
 
 function addCard(){
@@ -131,10 +138,10 @@ function put(url,body,range,onProgress){
   });
 }
 
-async function upload(item,folder,prefix,progress){
+async function upload(item,folder,name,progress){
   var f=item.file;
   if(!item.url){
-    item.url=await server('startUpload',{folder:folder,name:prefix+' — '+f.name,type:f.type,size:f.size,origin:location.origin});
+    item.url=await server('startUpload',{folder:folder,name:name,type:f.type,size:f.size,origin:location.origin});
   }
   var fails=0;
   while(true){
@@ -183,7 +190,7 @@ send.onclick=async function(){
         for(var j=0;j<items.length;j++){
           var it=items[j];
           if(!it.done){
-            await upload(it,c.folder,SLOTS[s][1]+' '+(j+1),function(n){
+            await upload(it,c.folder,fileName(c.querySelector('.name').value,key,j,items.length,it.file.name),function(n){
               var p=Math.round((before+n)/total*100);
               fill.style.width=p+'%';
               statusEl.textContent='العباية '+(i+1)+' من '+todo.length+' · '+SLOTS[s][1]+' '+p+'%';
