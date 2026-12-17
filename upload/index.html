@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>GIRLHOOD — رفع صور العبايات</title>
+<style>
+:root{--p:#664D8F;--pink:#FEB4C4;--lav:#CBC6EB;--lem:#FFFEC0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,"Segoe UI",sans-serif;background:#faf7fc;color:#2c2140;padding:14px 14px 130px;font-size:16px}
+header{background:var(--p);color:#fff;border-radius:18px;padding:18px;text-align:center}
+header h1{font-size:21px}
+header b{color:var(--lem);letter-spacing:2px;font-size:13px;display:block;margin-bottom:4px}
+.tip{background:var(--lem);border-radius:14px;padding:12px 14px;margin-top:12px;line-height:1.8;font-size:14px}
+.card{background:#fff;border:2px solid var(--lav);border-radius:18px;padding:14px;margin-top:14px}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.head h2{color:var(--p);font-size:18px}
+.del{background:none;border:0;color:#b3261e;font-size:14px;padding:6px}
+label.t{display:block;font-weight:700;margin:12px 0 6px}
+input[type=text],input[type=number],textarea{width:100%;border:2px solid var(--lav);border-radius:12px;padding:13px;font:inherit;background:#fff;color:inherit}
+.qty{display:flex;gap:10px}
+.qty button{width:56px;border:0;border-radius:12px;background:var(--lav);font-size:26px;color:var(--p)}
+.qty input{text-align:center}
+.pick{display:flex;align-items:center;gap:12px;border:2px dashed var(--lav);border-radius:14px;padding:14px;margin-top:10px}
+.pick i{font-style:normal;font-size:28px}
+.pick div{flex:1;min-width:0}
+.pick strong{display:block}
+.pick small{color:#776b8c;display:block;overflow-wrap:anywhere}
+.pick.on{border-style:solid;border-color:var(--p);background:#f4f0fb}
+.pick input{display:none}
+.bar{height:8px;background:#eee8f6;border-radius:9px;overflow:hidden;margin-top:8px;display:none}
+.bar span{display:block;height:100%;width:0;background:var(--p)}
+.add{width:100%;margin-top:14px;padding:15px;border:2px dashed var(--p);border-radius:16px;background:none;color:var(--p);font:700 17px system-ui}
+footer{position:fixed;bottom:0;right:0;left:0;background:#fff;border-top:2px solid var(--lav);padding:12px 14px}
+#send{width:100%;padding:17px;border:0;border-radius:16px;background:var(--p);color:#fff;font:700 19px system-ui}
+#send:disabled{opacity:.6}
+#status{text-align:center;font-size:14px;margin-bottom:8px;line-height:1.6}
+#status:empty{display:none}
+</style>
+</head>
+<body>
+<header><b>GIRLHOOD ABAYA</b><h1>رفع صور العبايات 📸</h1></header>
+<div class="tip">✅ صوّر بكاميرا الجوال أولاً، ثم اختر الصور من هنا.<br>✅ الملف يوصل بدقته الأصلية — <b>لا ترسل الصور بالواتساب</b>.<br>✅ كل الخانات اختيارية. استخدم واي فاي وخلّ الصفحة مفتوحة لين يخلص الرفع.</div>
+<div id="list"></div>
+<button class="add" id="add" type="button">＋ أضف عباية ثانية</button>
+<footer><div id="status"></div><button id="send" type="button">إرسال ⬆️</button></footer>
+
+<template id="tpl">
+  <section class="card">
+    <div class="head"><h2></h2><button class="del" type="button">حذف</button></div>
+    <label class="t">اسم العباية</label>
+    <input type="text" class="name" maxlength="80" placeholder="اختياري">
+    <label class="t">العدد</label>
+    <div class="qty"><button type="button" class="plus">＋</button><input type="number" class="num" value="1" min="1" inputmode="numeric"><button type="button" class="minus">−</button></div>
+    <div class="files"></div>
+    <label class="t">ملاحظة</label>
+    <textarea class="note" rows="2" placeholder="اختياري — اللون، القماش، المقاسات"></textarea>
+  </section>
+</template>
+
+<script>
+var SLOTS=[['front','صورة العباية من الأمام','👗'],['back','صورة العباية من الخلف','🔙'],['side','صورة العباية من الجنب','↔️'],['emb','صورة التطريز','🪡'],['video','فيديو العباية','🎥']];
+var API='https://script.google.com/macros/s/AKfycbw7nVgFXDMSp1xutonQQN5xIQBDY7Lg2LNTv2Z0eezpvWyBzvI4FA0VX_6COBgbPSRX/exec', KEY=location.hash.slice(3);
+var CHUNK=8*1024*1024, list=document.getElementById('list'), send=document.getElementById('send'), add=document.getElementById('add'), statusEl=document.getElementById('status'), busy=false;
+
+function mb(n){return n<1048576?Math.ceil(n/1024)+' ك.ب':(n/1048576).toFixed(1)+' م.ب'}
+
+function addCard(){
+  var card=document.getElementById('tpl').content.firstElementChild.cloneNode(true);
+  card.files={};
+  SLOTS.forEach(function(s){
+    var row=document.createElement('label');row.className='pick';
+    row.innerHTML='<i>'+s[2]+'</i><div><strong>'+s[1]+'</strong><small>اضغط للاختيار</small><div class="bar"><span></span></div></div><input type="file" multiple>';
+    var input=row.querySelector('input');
+    input.onchange=function(){
+      card.files[s[0]]=Array.prototype.map.call(input.files,function(f){return{file:f,done:false,sent:0}});
+      var total=0;card.files[s[0]].forEach(function(x){total+=x.file.size});
+      var n=input.files.length;
+      row.classList.toggle('on',n>0);
+      row.querySelector('small').textContent=n?(n===1?'تم الاختيار ✔':n+' ملفات ✔')+' · '+mb(total):'اضغط للاختيار';
+      row.querySelector('.bar').style.display='none';
+    };
+    card.querySelector('.files').appendChild(row);
+    card['row_'+s[0]]=row;
+  });
+  var num=card.querySelector('.num');
+  card.querySelector('.plus').onclick=function(){num.value=(+num.value||0)+1};
+  card.querySelector('.minus').onclick=function(){num.value=Math.max(1,(+num.value||1)-1)};
+  card.querySelector('.del').onclick=function(){if(!busy){card.remove();renumber()}};
+  list.appendChild(card);renumber();
+  return card;
+}
+function renumber(){
+  var cards=list.querySelectorAll('.card');
+  cards.forEach(function(c,i){
+    c.querySelector('h2').textContent='العباية '+(i+1);
+    c.querySelector('.del').style.display=cards.length>1?'':'none';
+  });
+}
+add.onclick=function(){addCard().scrollIntoView({behavior:'smooth'})};
+
+function server(fn,arg){
+  return fetch(API,{method:'POST',credentials:'omit',body:JSON.stringify({fn:fn,arg:arg,k:KEY})})
+    .then(function(r){return r.json()})
+    .then(function(j){if(!j.ok)throw new Error(j.error);return j.result});
+}
+function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
+
+function put(url,body,range,onProgress){
+  return new Promise(function(ok,no){
+    var x=new XMLHttpRequest();x.open('PUT',url);
+    x.setRequestHeader('Content-Range',range);
+    if(onProgress)x.upload.onprogress=function(e){onProgress(e.loaded)};
+    x.onload=function(){ok(x)};x.onerror=function(){no(new Error('انقطع الاتصال'))};
+    x.send(body);
+  });
+}
+
+async function upload(item,folder,prefix,progress){
+  var f=item.file;
+  if(!item.url){
+    item.url=await server('startUpload',{folder:folder,name:prefix+' — '+f.name,type:f.type,size:f.size,origin:location.origin});
+  }
+  var fails=0;
+  while(true){
+    var end=Math.min(item.sent+CHUNK,f.size);
+    try{
+      var x=await put(item.url,f.slice(item.sent,end),'bytes '+item.sent+'-'+(end-1)+'/'+f.size,function(n){progress(item.sent+n)});
+      if(x.status===200||x.status===201)break;
+      if(x.status!==308){if(x.status===404||x.status===410){item.url=null;item.sent=0}throw new Error('خطأ '+x.status)}
+      var r=x.getResponseHeader('Range');
+      item.sent=r?+r.split('-')[1]+1:end;fails=0;
+    }catch(e){
+      if(++fails>6||!item.url)throw e;
+      statusEl.textContent='الشبكة ضعيفة، أحاول مرة ثانية…';
+      await wait(3000*fails);
+      try{
+        var q=await put(item.url,null,'bytes */'+f.size);
+        if(q.status===200||q.status===201)break;
+        if(q.status===308){var g=q.getResponseHeader('Range');item.sent=g?+g.split('-')[1]+1:0}
+      }catch(e2){}
+    }
+  }
+  item.done=true;progress(f.size);
+}
+
+send.onclick=async function(){
+  var cards=Array.prototype.slice.call(list.querySelectorAll('.card'));
+  var todo=cards.filter(function(c){
+    return !c.sentOk&&(c.querySelector('.name').value.trim()||c.querySelector('.note').value.trim()||Object.keys(c.files).some(function(k){return c.files[k].length}));
+  });
+  if(!todo.length){statusEl.textContent='اكتب الاسم أو اختر صورة أولاً';return}
+  busy=true;send.disabled=add.disabled=true;
+  try{if(navigator.wakeLock)await navigator.wakeLock.request('screen')}catch(e){}
+  try{
+    for(var i=0;i<todo.length;i++){
+      var c=todo[i];
+      if(!c.folder){
+        statusEl.textContent='أجهّز العباية '+(i+1)+'…';
+        c.folder=await server('createAbaya',{name:c.querySelector('.name').value,qty:c.querySelector('.num').value,note:c.querySelector('.note').value});
+      }
+      for(var s=0;s<SLOTS.length;s++){
+        var key=SLOTS[s][0],items=c.files[key]||[];
+        if(!items.length)continue;
+        var row=c['row_'+key],bar=row.querySelector('.bar'),fill=bar.firstElementChild;
+        bar.style.display='block';
+        var total=items.reduce(function(a,x){return a+x.file.size},0),before=0;
+        for(var j=0;j<items.length;j++){
+          var it=items[j];
+          if(!it.done){
+            await upload(it,c.folder,SLOTS[s][1],function(n){
+              var p=Math.round((before+n)/total*100);
+              fill.style.width=p+'%';
+              statusEl.textContent='العباية '+(i+1)+' من '+todo.length+' · '+SLOTS[s][1]+' '+p+'%';
+            });
+          }else fill.style.width=Math.round((before+it.file.size)/total*100)+'%';
+          before+=it.file.size;
+        }
+        row.querySelector('small').textContent='✅ وصل بحجمه الأصلي · '+mb(total);
+      }
+      c.sentOk=true;c.style.borderColor='#2e7d4f';
+      c.querySelectorAll('input,textarea,button').forEach(function(el){el.disabled=true});
+      c.querySelector('h2').textContent+=' ✅ وصلت';
+    }
+    statusEl.textContent='✅ تم الإرسال — يعطيك العافية. لإرسال غيرها اضغط «أضف عباية»';
+  }catch(e){
+    statusEl.textContent='⚠️ ما اكتمل: '+(e.message||e)+' — اضغط إرسال مرة ثانية ويكمّل من مكانه';
+  }
+  busy=false;send.disabled=add.disabled=false;
+};
+window.addEventListener('beforeunload',function(e){if(busy){e.preventDefault();e.returnValue=''}});
+addCard();
+if(!KEY){statusEl.textContent='⚠️ الرابط ناقص — انسخه كامل من الرسالة';send.disabled=true}
+</script>
+</body>
+</html>
